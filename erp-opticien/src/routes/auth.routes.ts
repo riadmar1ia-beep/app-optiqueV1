@@ -29,11 +29,14 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.status(401).send({ success: false, message: 'Invalid credentials' });
     }
 
+    // TODO: support multi-store role selection (e.g. via X-Store-Id at login)
+    const primaryRole = user.stores.length > 0 ? user.stores[0].role : 'VENDOR';
+
     const token = jwt.sign(
       { 
         id: user.id, 
         email: user.email, 
-        role: user.role,
+        role: primaryRole,
         firstName: user.firstName,
         lastName: user.lastName
       },
@@ -50,7 +53,7 @@ export async function authRoutes(app: FastifyInstance) {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          role: user.role,
+          role: primaryRole,
           stores: user.stores
         }
       }

@@ -296,14 +296,12 @@ export async function saleRoutes(app: FastifyInstance) {
     }));
     
     // Alertes stock faible
-    const lowStockProducts = await prisma.product.findMany({
-      where: {
-        storeId,
-        isActive: true,
-        quantity: { lte: prisma.product.fields.minStockAlert }
-      },
-      take: 10
+    const allProducts = await prisma.product.findMany({
+      where: { storeId, isActive: true }
     });
+    const lowStockProducts = allProducts
+      .filter(p => p.quantity <= p.minStockAlert)
+      .slice(0, 10);
     
     // Paiements en attente
     const pendingPayments = await prisma.payment.findMany({
