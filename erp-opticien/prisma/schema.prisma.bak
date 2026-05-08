@@ -1,0 +1,376 @@
+﻿generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  STORE_ADMIN
+  VENDOR
+  ACCOUNTANT
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  CHECK
+  INSURANCE
+  QR_CODE
+  MOBILE_MONEY
+  SPLIT
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum SaleStatus {
+  DRAFT
+  COMPLETED
+  CANCELLED
+}
+
+enum ProductCategory {
+  MONTURE
+  VERRE
+  LENTILLE
+  SOLUTION
+}
+
+enum LensType {
+  UNIFOCAL
+  PROGRESSIF
+  BIFOCAL
+  AFOCAL
+}
+
+model Store {
+  id            String    @id @default(uuid())
+  name          String
+  code          String    @unique
+  address       String
+  phone         String
+  email         String?
+  logo          String?
+  
+  currency      String    @default("MAD")
+  dateFormat    String    @default("FR")
+  defaultVatRate Float    @default(20)
+  iceNumber     String?
+  rcNumber      String?
+  cnssNumber    String?
+  tpNumber      String?
+  
+  legalName     String?
+  legalAddress  String?
+  
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  users         StoreUser[]
+  customers     Customer[]
+  products      Product[]
+  sales         Sale[]
+  prescriptions Prescription[]
+  configs       StoreConfig[]
+  suppliers     Supplier[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  stores        StoreUser[]
+  sales         Sale[]
+  payments      Payment[]
+}
+
+model StoreUser {
+  id        String    @id @default(uuid())
+  userId    String
+  storeId   String
+  role      UserRole
+  
+  createdAt DateTime  @default(now())
+  
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, storeId])
+}
+
+model Customer {
+  id            String    @id @default(uuid())
+  barcode       String    @unique
+  firstName     String
+  lastName      String
+  phone         String
+  email         String?
+  address       String?
+  dateOfBirth   DateTime?
+  
+  insuranceCompany String?
+  insuranceNumber  String?
+  insuranceRate    Float?
+  
+  totalDebt     Float     @default(0)
+  
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id])
+  
+  prescriptions Prescription[]
+  sales         Sale[]
+}
+
+model Product {
+  id            String    @id @default(uuid())
+  barcode       String    @unique
+  name          String
+  description   String?
+  category      ProductCategory
+  
+  brand         String?
+  model         String?
+  priceHT       Float
+  vatRate       Float
+  priceTTC      Float
+  
+  quantity      Int       @default(0)
+  minStockAlert Int       @default(5)
+  
+  color         String?
+  material      String?
+  size          String?
+  
+  lensType      LensType?
+  lensIndex     Float?
+  treatments    Json?
+  
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id])
+  
+  saleItems     SaleItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+}
+
+model Prescription {
+  id            String    @id @default(uuid())
+  doctorName    String
+  doctorPhone   String?
+  dateOfIssue   DateTime  @default(now())
+  expiryDate    DateTime
+  
+  odSphere      Float?
+  odCylinder    Float?
+  odAxis        Int?
+  odAddition    Float?
+  
+  ogSphere      Float?
+  ogCylinder    Float?
+  ogAxis        Int?
+  ogAddition    Float?
+  
+  pupillaryDistance Float?
+  
+  scanFile      String?
+  notes         String?
+  
+  isValid       Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id])
+}
+
+model Sale {
+  id            String    @id @default(uuid())
+  invoiceNumber String    @unique
+  date          DateTime  @default(now())
+  
+  subtotalHT    Float
+  discount      Float     @default(0)
+  discountType  String?
+  totalHT       Float
+  totalVAT      Float
+  totalTTC      Float
+  
+  insuranceAmount Float   @default(0)
+  customerPayment  Float
+  remainingAmount  Float  @default(0)
+  
+  status        SaleStatus @default(DRAFT)
+  notes         String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  customerId    String?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id])
+  
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id])
+  
+  saleItems     SaleItem[]
+  payments      Payment[]
+}
+
+model SaleItem {
+  id            String    @id @default(uuid())
+  quantity      Int       @default(1)
+  unitPriceHT   Float
+  vatRate       Float
+  unitPriceTTC  Float
+  totalHT       Float
+  totalTTC      Float
+  
+  saleId        String
+  sale          Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  
+  productId     String
+  product       Product   @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id            String    @id @default(uuid())
+  amount        Float
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  reference     String?
+  
+  insuranceCompany String?
+  insuranceNumber  String?
+  
+  remainingAmount  Float?
+  nextPaymentDate  DateTime?
+  installments     Int?
+  currentInstallment Int?
+  
+  paymentDate   DateTime  @default(now())
+  notes         String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  saleId        String
+  sale          Sale      @relation(fields: [saleId], references: [id])
+  
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id            String    @id @default(uuid())
+  action        String
+  entityType    String
+  entityId      String
+  oldValues     Json?
+  newValues     Json?
+  
+  userId        String?
+  storeId       String?
+  
+  ipAddress     String?
+  userAgent     String?
+  
+  createdAt     DateTime  @default(now())
+}
+
+model StoreConfig {
+  id            String    @id @default(uuid())
+  key           String
+  value         Json
+  description   String?
+  
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  @@unique([storeId, key])
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  contact     String?
+  phone       String?
+  email       String?
+  address     String?
+  siret       String?
+  ice         String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  purchaseOrders PurchaseOrder[]
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id])
+}
+
+model PurchaseOrder {
+  id            String   @id @default(uuid())
+  orderNumber   String   @unique
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id])
+  orderDate     DateTime @default(now())
+  deliveryDate  DateTime?
+  invoiceNumber String?
+  invoiceDate   DateTime?
+  status        String   @default("DRAFT")
+  totalHT       Float
+  totalVAT      Float
+  totalTTC      Float
+  notes         String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  items         PurchaseOrderItem[]
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id])
+}
+
+model PurchaseOrderItem {
+  id            String   @id @default(uuid())
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  quantity      Int
+  unitPriceHT   Float
+  vatRate       Float
+  totalHT       Float
+  totalTTC      Float
+  receivedQuantity Int @default(0)
+  marginPercent Float @default(30)
+}
